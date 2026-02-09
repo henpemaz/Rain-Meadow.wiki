@@ -1,0 +1,85 @@
+# Overview
+
+Meadow's Engine is built on two different networking structures: States, and RPCs.
+
+## When to use State vs RPC
+### RPC:
+- can be sent directly to anyone
+- is sent in full every tick until acknowledged. The client *will* receive it as fast as possible.
+- doesn't have any compression fancies, think before using with big datastructures or lots of objects.
+
+### State:
+- is sent to all clients that are subscribed to the resource/entity, always goes from entity-owner to resource-owner ("feed"), then resource-owner to subscribers ("subscription").
+- because state stops sending once the resource/entity ceases existing (or client unsubscribes) some state-changes near end-of-life might never been seen (or even long-living ones given enough lag)
+- once the client has acknowledged state at least once, delta-encoding kicks in, state that doesn't change doesn't take any bandwidth (does take a bit of processing and allocation tho)
+- the delta encoding system ain't the brightest and quite a few things can break it
+- don't store reference-types and change their content, make new refs (otherwise old-data and new-data refcompare the same and nothing is sent)
+- if you need list-like and dict-like structures that will be changed during gameplay, have a look at the Meadow.Generics namespace for some delta-aware datatypes (they don't re-send in full on change!)
+- stuff that implements idelta needs to be in a field marked as nullable, I haven't made it smart enough to only use nullable mode in delta mode
+
+### In general:
+- Use RPCs for changing data that you don't own: "I damaged your creature", "the lobby's food is now +1"
+- Use RPCs for things that "happen" and might not be observable through state alone (state is non-guaranteed delivery, something that goes 0->1->0 or 0->1->destroyed might never be 1 on the receiving end, ie. bombs exploding, input-dependant things)
+
+- Use state for everything else, it's the most efficient choice.
+
+### Keep in mind:
+- When using RPCs to a client directly be mindful of the data-path that States take if your logic depends on other state on the receiving end. It's usually better practice to let the resource-owner broadcast RPCs that are relative to a resource's state (if not resource-owner, send rpc to resource-owner, if resouce-owner, process and send rpc to everyone else but entity-owner), if other, just process.
+
+
+
+Let's review a few examples:
+```csharp
+## RPC, no parameters
+ public static void BanUser(OnlinePlayer steamUser)
+{
+  steamUser.InvokeRPC(RPCs.KickToLobby); # We tell the target user to run the RPC on themselves
+  if (!OnlineManager.lobby.bannedUsers.list.Contains(steamUser.id))
+  {
+   OnlineManager.lobby.bannedUsers.list.Add(steamUser.id);
+  }
+}
+
+        [RPCMethod]
+        public static void KickToLobby(RPCEvent rpc)
+        {
+            RainMeadow.Debug($"{rpc.from} is trying to kick {rpc.to}");
+            if (OnlineManager.lobby.owner != rpc.from) return; // Only respond if its the host kicking the player
+            if ((RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is not null))
+            {
+                if (RWCustom.Custom.rainWorld.processManager.musicPlayer != null)
+                {
+                    RWCustom.Custom.rainWorld.processManager.musicPlayer.DeathEvent();
+                }
+
+                game.ExitGame(asDeath: true, asQuit: true);
+            }
+            RWCustom.Custom.rainWorld.processManager.RequestMainProcessSwitch(RainMeadow.Ext_ProcessID.LobbySelectMenu);
+            BanHammer.ShowBan(RWCustom.Custom.rainWorld.processManager);
+            OnlineManager.LeaveLobby();
+        }
+```
+
+
+```csharp
+## RPC, multiple parameters referencing AbstractPhysicalObjects that have been converted to OnlinePhysicalObjects. 
+You must get the Online component of the APOs by the following extension: abstractPhysicalObject.GetOnlineObject()
+
+        [RPCMethod]
+        public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject saint)
+        {
+            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+
+            if (saint != null && (opo.apo as AbstractCreature)?.realizedObject != null && (saint.apo as AbstractCreature)?.realizedCreature != null)
+            {
+                // Don't kill our friends!
+                if ((saint.apo as AbstractCreature).realizedCreature.FriendlyFireSafetyCandidate((opo.apo as AbstractCreature).realizedCreature)) return;
+            }
+
+            (opo.apo as AbstractCreature)?.realizedCreature?.Die();
+            if (saint != null)
+            {
+                DeathMessage.PvPRPC(saint.apo.realizedObject as Player, opo.apo.realizedObject as Creature, 1);
+            }
+        }
+```
