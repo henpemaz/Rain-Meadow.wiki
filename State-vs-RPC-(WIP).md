@@ -28,7 +28,7 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 
 
 
-### RPC Examples:
+## RPC Examples:
 ```csharp
 // RPC, no parameters
  public static void BanUser(OnlinePlayer steamUser)
@@ -84,9 +84,9 @@ Meadow's Engine is built on two different networking structures: States, and RPC
         }
 ```
 
-### State Examples
+## State Examples
 For when you want to leverage the state-system for syncing variables. Consider adding "group=<someGroup>" to your state variable. Let's add new data to the lobby-level resource
-## LobbyData Example
+### LobbyData Example
 ```csharp
 internal class MyCoolLobbyData : OnlineResource.ResourceData
     {
