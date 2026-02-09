@@ -4,12 +4,12 @@
 ## How do I get a specific online player from in-game?
 
 ```csharp
-# Class: Player (self)
+// Class: Player (self)
 
-## Option 1
+// Option 1
 self.abstractCreature.GetOnlineCreature().owner
 
-## Option 2, can be ran outside Player class
+// Option 2, can be ran outside Player class
 
             foreach (var playerAvatar in OnlineManager.lobby.playerAvatars.Select(kv => kv.Value))
             {
@@ -24,7 +24,7 @@ self.abstractCreature.GetOnlineCreature().owner
                 }
             }
 
-## Option 3
+// Option 3
 self.isLocal() # Is it me running this code?
 ```
 
