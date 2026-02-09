@@ -86,8 +86,7 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 
 ### State Examples
 For when you want to leverage the state-system for syncing variables. Consider adding "group=<someGroup>" to your state variable. Let's add new data to the lobby-level resource
-## LobbyData
-
+## LobbyData Example
 ```csharp
 internal class MyCoolLobbyData : OnlineResource.ResourceData
     {
