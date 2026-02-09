@@ -28,7 +28,7 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 
 
 
-Let's review a few examples:
+### RPC Examples:
 ```csharp
 ## RPC, no parameters
  public static void BanUser(OnlinePlayer steamUser)
@@ -82,4 +82,63 @@ You must get the Online component of the APOs by the following extension: abstra
                 DeathMessage.PvPRPC(saint.apo.realizedObject as Player, opo.apo.realizedObject as Creature, 1);
             }
         }
+```
+
+### State Examples
+For when you want to leverage the state-system for syncing variables. Consider adding "group=<someGroup>" to your state variable. Let's add new data to the lobby-level resource
+## LobbyData
+
+```csharp
+internal class MyCoolLobbyData : OnlineResource.ResourceData
+    {
+        public MyCoolLobbyData() { }
+
+        public override ResourceDataState MakeState(OnlineResource resource)
+        {
+            return new State(this, resource);
+
+        }
+
+        internal class State : ResourceDataState
+        {
+            [OnlineField(group = "myGroup")]
+            public bool isInGame;
+
+            public State() { }
+            
+            // takes the current value in the State
+            // This runs every engine tick (20 FPS)
+            public State(MyCoolLobbyData data, OnlineResource onlineResource) 
+            {
+                ArenaOnlineGameMode arena = (onlineResource as Lobby).gameMode as ArenaOnlineGameMode;
+                bool myMode = MyCoolNewGameMode.isMyCoolGameMode(arena, out var coolMode);
+                if (myMode)
+                {      
+                    this.isInGame = coolMode.isInGame;
+                }   
+            }
+            
+            // read the value in the State and applies it
+            // ReadTo is what the subscriber's are seeing on their end from the broadcasting sender!
+            public override void ReadTo(OnlineResource.ResourceData data, OnlineResource resource) 
+            {
+                var lobby = (resource as Lobby);
+                bool myMode = MyCoolNewGameMode.isMyCoolGameMode(arena, out var coolMode);
+                if (myMode)
+                {
+                    coolMode.isInGame = this.isInGame;
+                }
+            }
+
+            public override Type GetDataType() => typeof(MyCoolLobbyData);
+        }
+    }
+```
+### What's with the "group='myGroup'"?
+```
+Field-groups are a way to organize fields in groups that each have that boolean flag for sent-or-skipped.
+
+Each group means an extra bool that is continuously sent on every message about that resource/entity.
+
+If any field in the field-group has changed, that entire field-group will be re-sent (because that's more efficient that just supporting every single field be optional).
 ```
