@@ -143,3 +143,11 @@ Each group means an extra bool that is continuously sent on every message about 
 
 If any field in the field-group has changed, that entire field-group will be re-sent (because that's more efficient that just supporting every single field be optional).
 ```
+### Adding Data to the Resource (in this example, we're adding data to the Lobby resource
+```csharp
+                new Hook(typeof(Lobby).GetMethod("ActivateImpl", BindingFlags.NonPublic | BindingFlags.Instance), (Action<Lobby> orig, Lobby self) =>
+                {
+                    orig(self);
+                    OnlineManager.lobby.AddData(new MyCoolLobbyData());
+                });
+```
