@@ -62,8 +62,8 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 
 ###  Multiple parameters 
 ```csharp
-The params are referencing AbstractPhysicalObjects that have been converted to OnlinePhysicalObjects. 
-You must get the Online component of the APOs by the following extension: abstractPhysicalObject.GetOnlineObject()
+// The params are referencing AbstractPhysicalObjects that have been converted to OnlinePhysicalObjects. 
+// You must get the Online component of the APOs by the following extension: abstractPhysicalObject.GetOnlineObject()
 
         [RPCMethod]
         public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject saint)
