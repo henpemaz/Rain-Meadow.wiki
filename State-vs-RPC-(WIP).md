@@ -29,8 +29,8 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 
 
 ## RPC Examples:
+### No parameters
 ```csharp
-## No parameters
  public static void BanUser(OnlinePlayer steamUser)
 {
   steamUser.InvokeRPC(RPCs.KickToLobby); # We tell the target user to run the RPC on themselves
@@ -60,9 +60,8 @@ Meadow's Engine is built on two different networking structures: States, and RPC
         }
 ```
 
-
+###  Multiple parameters 
 ```csharp
-##  Multiple parameters 
 The params are referencing AbstractPhysicalObjects that have been converted to OnlinePhysicalObjects. 
 You must get the Online component of the APOs by the following extension: abstractPhysicalObject.GetOnlineObject()
 
