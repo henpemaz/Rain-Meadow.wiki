@@ -108,6 +108,7 @@ internal class MyCoolLobbyData : OnlineResource.ResourceData
             
             // takes the current value in the State
             // This runs every engine tick (20 FPS)
+            // This is written to by the owner of the resource. So if I own the lobby, I write data here
             public State(MyCoolLobbyData data, OnlineResource onlineResource) 
             {
                 ArenaOnlineGameMode arena = (onlineResource as Lobby).gameMode as ArenaOnlineGameMode;
