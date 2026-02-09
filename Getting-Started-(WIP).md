@@ -35,7 +35,7 @@ self.isLocal() # Is it me running this code?
 4. The resource owner broadcasts the state you're sending them to everyone subscribed (participating) in the resource
 5. Think of this like a starfish. An individual arm reports to the core body, the body then reports to all other appendages 
 
-## How do I get the networked room/world?
+## How do I get the networked room/world/lobby?
 - `RoomSession.map.TryGetValue(abstractRoom, out var roomSession)`
 - `WorldSession.map.TryGetValue(world, out var worldSession)`
 - `if (OnlineManager.lobby.state is Lobby.LobbyState ls)`
