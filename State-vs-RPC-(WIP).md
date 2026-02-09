@@ -33,7 +33,7 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 ```csharp
  public static void BanUser(OnlinePlayer steamUser)
 {
-  steamUser.InvokeRPC(RPCs.KickToLobby); # We tell the target user to run the RPC on themselves
+  steamUser.InvokeRPC(RPCs.KickToLobby); // We tell the target user to run the RPC on themselves
   if (!OnlineManager.lobby.bannedUsers.list.Contains(steamUser.id))
   {
    OnlineManager.lobby.bannedUsers.list.Add(steamUser.id);
