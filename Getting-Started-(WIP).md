@@ -41,5 +41,9 @@ self.isLocal() # Is it me running this code?
 - `if (OnlineManager.lobby.state is Lobby.LobbyState ls)`
 
 
+## How do I get a networked object?
+- `abstractPhysicalObject.GetOnlineObject()`
+- `OnlinePhysicalObject.map.TryGetValue(abstractPhysicalObject, out var opo)`
+
 ## How do I add new data?
 Read [State vs RPCs](https://github.com/henpemaz/Rain-Meadow/wiki/State-vs-RPC-(WIP))
