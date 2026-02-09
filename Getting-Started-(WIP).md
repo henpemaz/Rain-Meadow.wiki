@@ -38,6 +38,7 @@ self.isLocal() # Is it me running this code?
 ## How do I get the networked room/world?
 - `RoomSession.map.TryGetValue(abstractRoom, out var roomSession)`
 - `WorldSession.map.TryGetValue(world, out var worldSession)`
+- `if (OnlineManager.lobby.state is Lobby.LobbyState ls)`
 
 
 ## How do I add new data?
