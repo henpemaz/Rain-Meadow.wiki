@@ -65,6 +65,26 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 // The params are referencing AbstractPhysicalObjects that have been converted to OnlinePhysicalObjects. 
 // You must get the Online component of the APOs by the following extension: abstractPhysicalObject.GetOnlineObject()
 
+// Method #1 for getting an OPO
+if (OnlinePhysicalObject.map.TryGetValue(po.abstractPhysicalObject, out var opo))
+   {
+     if (opo.isMine) return;
+     // Method #2 for getting an OPO
+     var saint = self.abstractCreature.GetOnlineCreature();
+     if (saint != null)
+       {
+        // Don't ascend our friends!
+         if (po is Creature c && self.FriendlyFireSafetyCandidate(c)) return;
+            opo.owner.InvokeOnceRPC(RPCs.Creature_Die, opo, saint);
+            }
+             else
+             {
+             opo.owner.InvokeOnceRPC(RPCs.Creature_Die, opo, null);
+             }
+         }
+    }
+
+
         [RPCMethod]
         public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject saint)
         {
