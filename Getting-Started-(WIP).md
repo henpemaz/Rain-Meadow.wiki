@@ -31,7 +31,7 @@ self.isLocal() # Is it me running this code?
 ## How does the state networking work?
 1. Every object has an owner
 2. Every owner reports their object's state data to the resource owner
-3. Resources can be RoomSessions, WorldSessions, or OverworldSessions 
+3. Resources can be RoomSessions, WorldSessions, OverworldSessions, or Lobby
 4. The resource owner broadcasts the state you're sending them to everyone subscribed (participating) in the resource
 5. Think of this like a starfish. An individual arm reports to the core body, the body then reports to all other appendages 
 
