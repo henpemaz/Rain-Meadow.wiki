@@ -26,38 +26,50 @@ Meadow's Engine is built on two different networking structures: States, and RPC
 ### Keep in mind:
 - When using RPCs to a client directly be mindful of the data-path that States take if your logic depends on other state on the receiving end. It's usually better practice to let the resource-owner broadcast RPCs that are relative to a resource's state (if not resource-owner, send rpc to resource-owner, if resouce-owner, process and send rpc to everyone else but entity-owner), if other, just process.
 
-
-
 ## RPC Examples:
+
+An RPC divides itself in two : the calling and the function executed.
+
+The call uses `onlinePlayer.InvokeRPC(delegate, arguments)` (or `onlinePlayer.InvokeOnceRPC(delegate, arguments)` if you don't need to guarantee that the other client will receive it). `delegate` takes the RPC function, while the `arguments` takes the arguments of it, with the exception of the first one, which should be always an `RPCEvent`.
+
+The RPC function takes either the `[RPCMethod]` tag, which indicates that this method is an RPC, or the `[SoftRPCMethod]` tag, which indicates that this RPC may not be present across all clients. It can takes as many argument as you wish, as long as the first one is an `RPCEvent`. This argument contains information about the RPC (for example, who sent it) and doesn't need to be passed in the call.
+
+> [!CAUTION]
+> ALWAYS pass the online counterpart of rooms, objects and creatures. The object directly cannot be compared to the one in another client.
+
+> [!TIP]
+> If the function of the RPC depends on the room or the world (example : you want to replicate an effect in the room for all clients to see), be sure to only solicitate the clients that are in the room. You can list all the `OnlinePlayer` that are subscribed to the room with `roomSession.participants`. If you are dealing with an online object, you can even use `onlinePhysicalObject.BroadcastRPCInRoom(delegate, arguments)`
+
+Here is a few examples from the Meadow engine :
+
 ### No parameters
 ```csharp
- public static void BanUser(OnlinePlayer steamUser)
+public static void BanUser(OnlinePlayer steamUser)
 {
-  steamUser.InvokeRPC(RPCs.KickToLobby); // We tell the target user to run the RPC on themselves
-  if (!OnlineManager.lobby.bannedUsers.list.Contains(steamUser.id))
-  {
-   OnlineManager.lobby.bannedUsers.list.Add(steamUser.id);
-  }
+    steamUser.InvokeRPC(RPCs.KickToLobby); // We tell the target user to run the RPC on themselves
+    if (!OnlineManager.lobby.bannedUsers.list.Contains(steamUser.id))
+    {
+        OnlineManager.lobby.bannedUsers.list.Add(steamUser.id);
+    }
 }
 
 [RPCMethod]
 public static void KickToLobby(RPCEvent rpc)
 {
-  RainMeadow.Debug($"{rpc.from} is trying to kick {rpc.to}");
-  if (OnlineManager.lobby.owner != rpc.from) return; // Only respond if its the host kicking the player
-  if ((RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is not null))
-  {
-  if (RWCustom.Custom.rainWorld.processManager.musicPlayer != null)
+    RainMeadow.Debug($"{rpc.from} is trying to kick {rpc.to}");
+    if (OnlineManager.lobby.owner != rpc.from) return; // Only respond if its the host kicking the player
+    if ((RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is not null))
     {
-      RWCustom.Custom.rainWorld.processManager.musicPlayer.DeathEvent();
+        if (RWCustom.Custom.rainWorld.processManager.musicPlayer != null)
+        {
+            RWCustom.Custom.rainWorld.processManager.musicPlayer.DeathEvent();
+        }
+        game.ExitGame(asDeath: true, asQuit: true);
     }
 
-     game.ExitGame(asDeath: true, asQuit: true);
-  }
-
-   RWCustom.Custom.rainWorld.processManager.RequestMainProcessSwitch(RainMeadow.Ext_ProcessID.LobbySelectMenu);
-   BanHammer.ShowBan(RWCustom.Custom.rainWorld.processManager);
-   OnlineManager.LeaveLobby();
+    RWCustom.Custom.rainWorld.processManager.RequestMainProcessSwitch(RainMeadow.Ext_ProcessID.LobbySelectMenu);
+    BanHammer.ShowBan(RWCustom.Custom.rainWorld.processManager);
+    OnlineManager.LeaveLobby();
 }
 ```
 
@@ -68,44 +80,47 @@ public static void KickToLobby(RPCEvent rpc)
 
 // Method #1 for getting an OPO
 if (OnlinePhysicalObject.map.TryGetValue(po.abstractPhysicalObject, out var opo))
-   {
-     if (opo.isMine) return;
-     // Method #2 for getting an OPO
-     var saint = self.abstractCreature.GetOnlineCreature();
-     if (saint != null)
-       {
+{
+    if (opo.isMine) return;
+    // Method #2 for getting an OPO
+    var saint = self.abstractCreature.GetOnlineCreature();
+    if (saint != null)
+    {
         // Don't ascend our friends!
-         if (po is Creature c && self.FriendlyFireSafetyCandidate(c)) return;
-            opo.owner.InvokeOnceRPC(RPCs.Creature_Die, opo, saint);
-            }
-             else
-             {
-             opo.owner.InvokeOnceRPC(RPCs.Creature_Die, opo, null);
-             }
-         }
+        if (po is Creature c && self.FriendlyFireSafetyCandidate(c)) return;
+        opo.owner.InvokeOnceRPC(RPCs.Creature_Die, opo, saint);
+    }
+    else
+    {
+        opo.owner.InvokeOnceRPC(RPCs.Creature_Die, opo, null);
+    }
+    
+}
+
+
+[RPCMethod]
+public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject saint)
+{
+    if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
+
+    if (saint != null && (opo.apo as AbstractCreature)?.realizedObject != null && (saint.apo as AbstractCreature)?.realizedCreature != null)
+    {
+        // Don't kill our friends!
+        if ((saint.apo as AbstractCreature).realizedCreature.FriendlyFireSafetyCandidate((opo.apo as AbstractCreature).realizedCreature)) return;
     }
 
-
-        [RPCMethod]
-        public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject saint)
-        {
-            if (!(RWCustom.Custom.rainWorld.processManager.currentMainLoop is RainWorldGame game && game.manager.upcomingProcess is null)) return;
-
-            if (saint != null && (opo.apo as AbstractCreature)?.realizedObject != null && (saint.apo as AbstractCreature)?.realizedCreature != null)
-            {
-                // Don't kill our friends!
-                if ((saint.apo as AbstractCreature).realizedCreature.FriendlyFireSafetyCandidate((opo.apo as AbstractCreature).realizedCreature)) return;
-            }
-
-            (opo.apo as AbstractCreature)?.realizedCreature?.Die();
-            if (saint != null)
-            {
-                DeathMessage.PvPRPC(saint.apo.realizedObject as Player, opo.apo.realizedObject as Creature, 1);
-            }
-        }
+    (opo.apo as AbstractCreature)?.realizedCreature?.Die();
+    if (saint != null)
+    {
+        DeathMessage.PvPRPC(saint.apo.realizedObject as Player, opo.apo.realizedObject as Creature, 1);
+    }
+}
 ```
+> [!CAUTION]
+> Set your RPC function defensively. Basically anything could be send there, and transfer errors are always possible.
 
-## State Examples
+## State Examples (for a Resource)
+
 For when you want to leverage the state-system for syncing variables. Consider adding "group=<someGroup>" to your state variable. Let's add new data to the lobby-level resource
 ### LobbyData Example
 ```csharp
@@ -172,3 +187,63 @@ new Hook(typeof(Lobby).GetMethod("ActivateImpl", BindingFlags.NonPublic | Bindin
    OnlineManager.lobby.AddData(new MyCoolLobbyData());
   });
 ```
+
+## State Examples (for an entity)
+
+Here is another example for an entity state instead :
+
+```csharp
+public class MyNewEntityData : OnlineEntity.EntityData
+{
+    [UsedImplicitly]
+    public MyNewEntityData() { }
+
+    public override EntityDataState MakeState(OnlineEntity entity, OnlineResource inResource)
+    {
+        return new State(entity);
+    }
+
+    public class State : EntityDataState
+    {
+        [OnlineFieldHalf]
+        public float MyFloat;
+        [OnlineField]
+        public int MyInt;
+        [OnlineField]
+        public bool MyBool;
+        [OnlineField]
+        public Color MyColor;
+
+        [UsedImplicitly]
+        public State() { }
+        
+        public State(OnlineEntity onlineEntity)
+        {
+            // Optional checks
+
+            this.MyFloat = GetMyFloatForEntityData(onlineEntity);
+            this.MyInt = GetMyIntForEntityData(onlineEntity);
+            this.MyBool = GetMyBoolForEntityData(onlineEntity);
+            this.MyColor = GetMyColorForEntityData(onlineEntity);
+        }
+      
+        public override void ReadTo(OnlineEntity.EntityData data, OnlineEntity onlineEntity)
+        {
+            if (ThisDataIsInvalid(onlineEntity)) { return; }
+
+            SetMyFloatForEntityData(onlineEntity, this.MyFloat);
+            SetMyIntForEntityData(onlineEntity, this.MyInt);
+            AnotherClass.ImportantBoolToBeSynced = this.MyBool;
+            SetMyColorForEntityData(onlineEntity, this.MyColor);
+        }
+
+        public override Type GetDataType()
+        {
+            return typeof(MyNewEntityData);
+        }
+
+    }
+}
+```
+
+To add that state to your creature/item, you can as well use `onlineEntity.AddData(new MyNewEntityData())` on the ctor of your object.
