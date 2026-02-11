@@ -5,20 +5,14 @@ So we first of all need a way to detect if meadow is loaded.
 public static bool meadowEnabled = false;
 public static void CheckMods()
 {
-    foreach (ModManager.Mod mod in ModManager.ActiveMods)
-    {
-        if (mod.id == "henpemaz_rainmeadow" && mod.enabled)
-        {
-            meadowEnabled = true; // We found Rain Meadow !
-        }
-    }
+    meadowEnabled = ModManager.ActiveMods.Any(x => x.id == "henpemaz_rainmeadow"); // Set meadowEnabled to true if it's loaded.
 }
 ```
 
 You'll then need a (or multiple) dedicated .cs file that loads all the Meadow libraries that you need. 
 Be sure it's in a **separated place** than the rest of your code to avoid accidentally running it when Meadow is not enabled.
 > [!NOTE]
-> You can find the reference of Meadow somewhere around `Steam\steamapps\workshop\content\312520\3388224007\plugins`. To check the functions, I'd recommend checking their [GitHub Page](https://github.com/henpemaz/Rain-Meadow).
+> For Steam users you can get the reference for Meadow in `Steam\steamapps\workshop\content\312520\3388224007\plugins`. To check the functions, we recommend using the [GitHub Page](https://github.com/henpemaz/Rain-Meadow) as it contains all the source code for the Rain Meadow project.
 ```csharp
 
 using RainMeadow;
@@ -54,7 +48,22 @@ public static void ApplyMeadowHooks()
 ```
 
 > [!TIP]
-> Hook on `On.RainWorld.PostModsInit` will guarantee that Rain Meadow was indeed loaded, skipping the problematic of mod load order. You can also put Meadow (`henpemaz_rainmeadow`) in "priorities" in your modinfo.json
+> Hooking on `On.RainWorld.PostModsInit` will guarantee that Rain Meadow, was indeed loaded, skipping the problematic nature of mod load order.
+
+Lastly in your modinfo.json add Meadow (`henpemaz_rainmeadow`) to your "priorities". This will ensure Rain Meadow always gets loaded before your mod preventing any issues with load order. This will NOT make Rain Meadow a required mod.
+```json
+{
+  "id": "yourmodid",
+  "name": "Your Mod",
+  "version": "1.0.0",
+  "authors": "You",
+  "description": "",
+  "requirements": [],
+  "requirements_names": [],
+  "priorities": [ "henpemaz_rainmeadow" ],
+  "checksum_override_version": true
+}
+```
 
 ## How does the state networking work?
 1. Every object has an owner
@@ -93,7 +102,7 @@ OnlineManager.lobby?.state
 > Those functions are not garanteed to return an object (for example : the ressource hasn't been created yet), so be sure to check if everything exists.
 
 > [!TIP]
-> `OnlineManager.lobby` holds all the lobby information you need
+> `OnlineManager.lobby` holds all the lobby information you need. Lobby will only exist if you're currently online so it can be used to check if the user is in an online session.
 
 
 ## How do I get a networked object?
@@ -127,7 +136,7 @@ The `OnlinePlayer` is the owner of the online objects in Meadow. You can get the
 `OnlineManager.players` lists everyone in your current session.
 `OnlineManager.mePlayer` gets well... your client !
 
-If you don't own an object, you won't be able to do certain actions on it (for example : moving the object) as it will be overwritten byits actual owner.
+If you don't own an object, you won't be able to do certain actions on it (for example : moving the object) as it will be overwritten by it's actual owner.
 
 ```csharp
 // Getting the owner of an OnlineEntity
@@ -159,4 +168,4 @@ foreach (var playerAvatar in OnlineManager.lobby.playerAvatars.Select(kv => kv.V
 ```
 
 ## How do I add new data to be synced ?
-Read [State vs RPCs](https://github.com/henpemaz/Rain-Meadow/wiki/State-vs-RPC-(WIP))
+Read [State vs RPCs](https://github.com/henpemaz/Rain-Meadow/wiki/State-vs-RPC)
