@@ -1,6 +1,6 @@
 # Overview
 
-Meadow's Engine is built on two different networking structures: States, and RPCs.
+Meadow's Engine is mainly built on two different networking structures: States, and RPCs.
 
 ## When to use State vs RPC
 ### RPC:
@@ -117,7 +117,7 @@ public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject s
 }
 ```
 > [!CAUTION]
-> Set your RPC function defensively. Basically anything could be send there, and transfer errors are always possible.
+> Setup your RPC functions defensively and have checks for malformed data. Basically anything could be send there, and transfer errors are always possible.
 
 ## State Examples (for a Resource)
 
@@ -170,6 +170,11 @@ internal class MyCoolLobbyData : OnlineResource.ResourceData
         }
     }
 ```
+> [!CAUTION]
+> Likewise with RPCs, setup your ReadTo function defensively to avoid parsing malformed data.
+> [!TIP]
+> Use `OnlineFieldHalf` for floating point values that you don't need to have a high precission on such as float and Vector2 values to save on bandwidth.
+
 ### What's with the "group='myGroup'"?
 ```
 Field-groups are a way to organize fields in groups that each have that boolean flag for sent-or-skipped.
@@ -247,3 +252,11 @@ public class MyNewEntityData : OnlineEntity.EntityData
 ```
 
 To add that state to your creature/item, you can as well use `onlineEntity.AddData(new MyNewEntityData())` on the ctor of your object.
+
+## Custom Packets
+
+Custom Packets are a third networking structure provided if you need low level access to networking. They're most often used for sending streams of unreliable data (ie VOIP) or having fine control over how data is sent and processed. Mods that use Custom Packets must check the key of any packet coming in and read/process the packets themselves.
+
+To use Custom Packets implement `IUseCustomPackets` and run `CustomManager.Subscribe("yourkey", this)` in the same class to use Custom Packets.
+> [!CAUTION]
+> We generally discourage the use of Custom Packets unless RPCs and States don't work for your specific use case.
