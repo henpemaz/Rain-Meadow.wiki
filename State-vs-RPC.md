@@ -118,6 +118,17 @@ public static void Creature_Die(OnlinePhysicalObject opo, OnlinePhysicalObject s
 ```
 > [!CAUTION]
 > Setup your RPC functions defensively and have checks for malformed data. Basically anything could be send there, and transfer errors are always possible.
+## RPC Security:
+The RPC system also provides security levels you can use. The security levels prevent the client from processing RPCs coming from users who either aren't in the lobby, aren't in the same resource as the object or don't own the object depending on which security level you choose. The security levels to pick from are as follows.
+
+### NoSecurity
+No security checks on RPCs, this level is only used for requesting the lobby and shouldn't be used anywhere else.
+### InLobby
+The RPC can be sent by anyone in the lobby. This is the default security level for all RPCs.
+### InResource
+The RPC can only be sent by users in the same resource as the object.
+### Owner
+The RPC can only be sent by the owner of the object.
 
 ## State Examples (for a Resource)
 
