@@ -1,4 +1,23 @@
-## How do I make meadow a soft dependancy ?
+## How do I set my mod as high impact?
+You need to add a `RainMeadow.json` to the directory of your mod  (same directory as modinfo.json), you can then specify your mod as high impact by putting it's id in the `sync_required_mods` array.
+
+It should look something like this:
+```json
+{
+    "sync_required_mods": [
+        "my_cool_mod",
+    ],
+
+    "banned_online_mods": [
+        "incompatible_icky_mod",
+    ]
+}
+```
+
+If you need any more help you can ping forthfora, since the worked on the mod compatibility stuff.
+
+
+## How do I make meadow a soft dependency?
 If you want your mod to work with meadow but only as a solf dependency, you need to make *sure* that you don't call libraries that don't exist ! 
 So we first of all need a way to detect if meadow is loaded.
 ```csharp
