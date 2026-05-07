@@ -26,12 +26,140 @@ Meadow's Engine is mainly built on two different networking structures: States, 
 ### Keep in mind:
 - When using RPCs to a client directly be mindful of the data-path that States take if your logic depends on other state on the receiving end. It's usually better practice to let the resource-owner broadcast RPCs that are relative to a resource's state (if not resource-owner, send rpc to resource-owner, if resouce-owner, process and send rpc to everyone else but entity-owner), if other, just process.
 
+# States
+
 ## Delta Support Levels
 - `None` == no delta support, send in full every time
 - `FollowsContainer` == what does the parent delta do. If RealizedCreatureState is Full, and you mark EggBug as followcontainer, it’ll follow realizedCreature
 - `Nullable` == send in full on change. If it’s null, send a boolean null bit.
 - `Full` == deep comparison, uses the most CPU
 
+## Field Groups
+Example: `OnlineField("group='myGroup'")`
+
+Field-groups are a way to organize fields in groups that each have that boolean flag for sent-or-skipped.
+
+Each group means an extra bool that is continuously sent on every message about that resource/entity.
+
+If any field in the field-group has changed, that entire field-group will be re-sent (because that's more efficient that just supporting every single field be optional).
+
+## State Examples (for an entity)
+
+Here is another example for an entity state instead :
+
+```csharp
+public class MyNewEntityData : OnlineEntity.EntityData
+{
+    [UsedImplicitly]
+    public MyNewEntityData() { }
+
+    public override EntityDataState MakeState(OnlineEntity entity, OnlineResource inResource)
+    {
+        return new State(entity);
+    }
+
+    public class State : EntityDataState
+    {
+        [OnlineFieldHalf]
+        public float MyFloat;
+        [OnlineField]
+        public int MyInt;
+        [OnlineField]
+        public bool MyBool;
+        [OnlineField]
+        public Color MyColor;
+
+        [UsedImplicitly]
+        public State() { }
+        
+        public State(OnlineEntity onlineEntity)
+        {
+            // Optional checks
+
+            this.MyFloat = GetMyFloatForEntityData(onlineEntity);
+            this.MyInt = GetMyIntForEntityData(onlineEntity);
+            this.MyBool = GetMyBoolForEntityData(onlineEntity);
+            this.MyColor = GetMyColorForEntityData(onlineEntity);
+        }
+      
+        public override void ReadTo(OnlineEntity.EntityData data, OnlineEntity onlineEntity)
+        {
+            if (ThisDataIsInvalid(onlineEntity)) { return; }
+
+            SetMyFloatForEntityData(onlineEntity, this.MyFloat);
+            SetMyIntForEntityData(onlineEntity, this.MyInt);
+            AnotherClass.ImportantBoolToBeSynced = this.MyBool;
+            SetMyColorForEntityData(onlineEntity, this.MyColor);
+        }
+
+        public override Type GetDataType()
+        {
+            return typeof(MyNewEntityData);
+        }
+
+    }
+}
+```
+
+To add that state to your creature/item, you can as well use `onlineEntity.AddData(new MyNewEntityData())` on the ctor of your object.
+
+## State Examples (for a Resource)
+
+For when you want to leverage the state-system for syncing variables. Consider adding "group=<someGroup>" to your state variable. Let's add new data to the lobby-level resource
+### LobbyData Example
+```csharp
+internal class MyCoolLobbyData : OnlineResource.ResourceData
+    {
+        public MyCoolLobbyData() { }
+
+        public override ResourceDataState MakeState(OnlineResource resource)
+        {
+            return new State(this, resource);
+
+        }
+
+        internal class State : ResourceDataState
+        {
+            [OnlineField(group = "myGroup")]
+            public bool isInGame;
+
+            public State() { }
+            
+            // takes the current value in the State
+            // This runs every engine tick (20 FPS)
+            // This is written to by the owner of the resource. So if I own the lobby, I write data here
+            public State(MyCoolLobbyData data, OnlineResource onlineResource) 
+            {
+                ArenaOnlineGameMode arena = (onlineResource as Lobby).gameMode as ArenaOnlineGameMode;
+                bool myMode = MyCoolNewGameMode.isMyCoolGameMode(arena, out var coolMode);
+                if (myMode)
+                {      
+                    this.isInGame = coolMode.isInGame;
+                }   
+            }
+            
+            // read the value in the State and applies it
+            // ReadTo is what the subscriber's are seeing on their end from the broadcasting sender!
+            public override void ReadTo(OnlineResource.ResourceData data, OnlineResource resource) 
+            {
+                var lobby = (resource as Lobby);
+                bool myMode = MyCoolNewGameMode.isMyCoolGameMode(arena, out var coolMode);
+                if (myMode)
+                {
+                    coolMode.isInGame = this.isInGame;
+                }
+            }
+
+            public override Type GetDataType() => typeof(MyCoolLobbyData);
+        }
+    }
+```
+> [!CAUTION]
+> Likewise with RPCs, setup your ReadTo function defensively to avoid parsing malformed data.
+> [!TIP]
+> Use `OnlineFieldHalf` for floating point values that you don't need to have a high precission on such as float and Vector2 values to save on bandwidth.
+
+# RPCs
 ## RPC Examples:
 
 An RPC divides itself in two : the calling and the function executed.
@@ -136,70 +264,7 @@ The RPC can only be sent by users in the same resource as the object.
 ### Owner
 The RPC can only be sent by the owner of the object.
 
-## State Examples (for a Resource)
 
-For when you want to leverage the state-system for syncing variables. Consider adding "group=<someGroup>" to your state variable. Let's add new data to the lobby-level resource
-### LobbyData Example
-```csharp
-internal class MyCoolLobbyData : OnlineResource.ResourceData
-    {
-        public MyCoolLobbyData() { }
-
-        public override ResourceDataState MakeState(OnlineResource resource)
-        {
-            return new State(this, resource);
-
-        }
-
-        internal class State : ResourceDataState
-        {
-            [OnlineField(group = "myGroup")]
-            public bool isInGame;
-
-            public State() { }
-            
-            // takes the current value in the State
-            // This runs every engine tick (20 FPS)
-            // This is written to by the owner of the resource. So if I own the lobby, I write data here
-            public State(MyCoolLobbyData data, OnlineResource onlineResource) 
-            {
-                ArenaOnlineGameMode arena = (onlineResource as Lobby).gameMode as ArenaOnlineGameMode;
-                bool myMode = MyCoolNewGameMode.isMyCoolGameMode(arena, out var coolMode);
-                if (myMode)
-                {      
-                    this.isInGame = coolMode.isInGame;
-                }   
-            }
-            
-            // read the value in the State and applies it
-            // ReadTo is what the subscriber's are seeing on their end from the broadcasting sender!
-            public override void ReadTo(OnlineResource.ResourceData data, OnlineResource resource) 
-            {
-                var lobby = (resource as Lobby);
-                bool myMode = MyCoolNewGameMode.isMyCoolGameMode(arena, out var coolMode);
-                if (myMode)
-                {
-                    coolMode.isInGame = this.isInGame;
-                }
-            }
-
-            public override Type GetDataType() => typeof(MyCoolLobbyData);
-        }
-    }
-```
-> [!CAUTION]
-> Likewise with RPCs, setup your ReadTo function defensively to avoid parsing malformed data.
-> [!TIP]
-> Use `OnlineFieldHalf` for floating point values that you don't need to have a high precission on such as float and Vector2 values to save on bandwidth.
-
-### What's with the "group='myGroup'"?
-```
-Field-groups are a way to organize fields in groups that each have that boolean flag for sent-or-skipped.
-
-Each group means an extra bool that is continuously sent on every message about that resource/entity.
-
-If any field in the field-group has changed, that entire field-group will be re-sent (because that's more efficient that just supporting every single field be optional).
-```
 ### Adding Data to the Resource 
 In this example, we're adding data to the Lobby resource
 ```csharp
@@ -209,67 +274,6 @@ new Hook(typeof(Lobby).GetMethod("ActivateImpl", BindingFlags.NonPublic | Bindin
    OnlineManager.lobby.AddData(new MyCoolLobbyData());
   });
 ```
-
-## State Examples (for an entity)
-
-Here is another example for an entity state instead :
-
-```csharp
-public class MyNewEntityData : OnlineEntity.EntityData
-{
-    [UsedImplicitly]
-    public MyNewEntityData() { }
-
-    public override EntityDataState MakeState(OnlineEntity entity, OnlineResource inResource)
-    {
-        return new State(entity);
-    }
-
-    public class State : EntityDataState
-    {
-        [OnlineFieldHalf]
-        public float MyFloat;
-        [OnlineField]
-        public int MyInt;
-        [OnlineField]
-        public bool MyBool;
-        [OnlineField]
-        public Color MyColor;
-
-        [UsedImplicitly]
-        public State() { }
-        
-        public State(OnlineEntity onlineEntity)
-        {
-            // Optional checks
-
-            this.MyFloat = GetMyFloatForEntityData(onlineEntity);
-            this.MyInt = GetMyIntForEntityData(onlineEntity);
-            this.MyBool = GetMyBoolForEntityData(onlineEntity);
-            this.MyColor = GetMyColorForEntityData(onlineEntity);
-        }
-      
-        public override void ReadTo(OnlineEntity.EntityData data, OnlineEntity onlineEntity)
-        {
-            if (ThisDataIsInvalid(onlineEntity)) { return; }
-
-            SetMyFloatForEntityData(onlineEntity, this.MyFloat);
-            SetMyIntForEntityData(onlineEntity, this.MyInt);
-            AnotherClass.ImportantBoolToBeSynced = this.MyBool;
-            SetMyColorForEntityData(onlineEntity, this.MyColor);
-        }
-
-        public override Type GetDataType()
-        {
-            return typeof(MyNewEntityData);
-        }
-
-    }
-}
-```
-
-To add that state to your creature/item, you can as well use `onlineEntity.AddData(new MyNewEntityData())` on the ctor of your object.
-
 ## Custom Packets
 
 Custom Packets are a third networking structure provided if you need low level access to networking. They're most often used for sending streams of unreliable data (ie VOIP) or having fine control over how data is sent and processed. Mods that use Custom Packets must check the key of any packet coming in and read/process the packets themselves.
