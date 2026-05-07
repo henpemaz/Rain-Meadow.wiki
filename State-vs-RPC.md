@@ -26,6 +26,12 @@ Meadow's Engine is mainly built on two different networking structures: States, 
 ### Keep in mind:
 - When using RPCs to a client directly be mindful of the data-path that States take if your logic depends on other state on the receiving end. It's usually better practice to let the resource-owner broadcast RPCs that are relative to a resource's state (if not resource-owner, send rpc to resource-owner, if resouce-owner, process and send rpc to everyone else but entity-owner), if other, just process.
 
+## Delta Support Levels
+- `None` == no delta support, send in full every time
+- `FollowsContainer` == what does the parent delta do. If RealizedCreatureState is Full, and you mark EggBug as followcontainer, it’ll follow realizedCreature
+- `Nullable` == send in full on change. If it’s null, send a boolean null bit.
+- `Full` == deep comparison, uses the most CPU
+
 ## RPC Examples:
 
 An RPC divides itself in two : the calling and the function executed.
