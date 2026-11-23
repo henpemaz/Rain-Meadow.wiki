@@ -69,6 +69,15 @@ public static void ApplyMeadowHooks()
 > [!TIP]
 > Hooking on `On.RainWorld.PostModsInit` will guarantee that Rain Meadow, was indeed loaded, skipping the problematic nature of mod load order.
 
+## How do I check if cheats are enabled/disabled in my lobby?
+If your mod allows players to cheat consider restricting certain functionality based on whether or not the user's lobby has cheats enabled. You can check this with `OnlineManager.CheatsAllowed`, which will return true if cheats are enabled in the user's lobby, if the user is the lobby host or if the user is offline.
+
+If you do not wish to use Rain Meadow as a soft dependency, you can use the following snippet to safely check the value regardless of whether Rain Meadow is currently loaded. As reflection is computationally expensive this variable should be statically set in `ProcessManager.PostSwitchMainProcess`, where it only gets called once after a process switch.
+```csharp
+// Use this boolean to control the functionality of your mod based on the lobby's cheat setting.
+meadowCheatsAllowed = (bool?)Type.GetType("RainMeadow.OnlineManager, Rain Meadow")?.GetProperty("CheatsAllowed", BindingFlags.Static | BindingFlags.Public)?.GetValue(null) ?? true;
+```
+
 Lastly in your modinfo.json add Meadow (`henpemaz_rainmeadow`) to your "priorities". This will ensure Rain Meadow always gets loaded before your mod preventing any issues with load order. This will NOT make Rain Meadow a required mod.
 ```json
 {
